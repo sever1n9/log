@@ -1,0 +1,71 @@
+# Look-Parameter für den Oppenheimer-/Kodak-Look.
+#
+# [base]       gilt für alle Presets.
+# [presets.X]  überschreibt einzelne Werte aus [base].
+# Nach Änderungen: `python -m slog3grade lut` erzeugt alle LUTs neu
+# (die Web-App macht das beim Start automatisch, wenn die Config neuer ist).
+#
+# Erklärung jedes Parameters: slog3grade/look.py (Klasse LookParams).
+
+[base]
+# --- Eingang -------------------------------------------------------------
+input_levels       = "legal"  # ZV-E1 schreibt Video-Pegel. "full" nur für Data-Level-Material.
+slog3_gray_percent = 41.0     # Wo liegt deine Graukarte im S-Log3-Footage? Soll = 41 %.
+                              # Belichtest du +1 Blende drüber (ETTR, Grau bei ~48 %),
+                              # trage 48 ein – die LUT gleicht es exakt aus.
+# --- Farbe ---------------------------------------------------------------
+temperature        = 0.03     # globale Wärme (+ wärmer / - kühler)
+highlight_desat    = 0.25     # Lichter Richtung Weiß entsättigen (Film-Schulter)
+skin_hue           = 22.0     # Hautton-Mitte (HSV-Grad)
+skin_width         = 24.0
+skin_hue_shift     = 6.0      # Haut Richtung Amber drehen
+skin_saturation    = 1.12     # Haut etwas weniger entsättigen als den Rest
+shadow_hue         = 192.0    # Teal / Grün-Blau
+highlight_hue      = 38.0     # Amber
+split_balance      = 0.42
+
+# --- Effekte (nur ffmpeg-Pipeline, nicht in der LUT) ----------------------
+grain_strength     = 7        # 0..30, Filmkorn (nur wenn "Korn an")
+grain_size         = 1.6      # >1 = gröberes Korn (wird skaliert erzeugt)
+halation_strength  = 0.18     # 0 = aus. Roter Glow um Spitzlichter
+halation_threshold = 0.72     # ab welchem Signalwert Lichter "glühen"
+halation_radius    = 0.006    # Radius relativ zur Bildbreite
+vignette_strength  = 0.35     # 0 = aus, 1 = kräftig
+
+[presets.light]
+exposure_ev      = -0.10
+contrast         = 1.25
+toe              = 0.014
+mid_gray_out     = 0.405
+peak             = 1.04
+black_point      = 0.005
+saturation       = 0.80
+shadow_amount    = 0.025
+highlight_amount = 0.020
+vignette_strength = 0.25
+halation_strength = 0.12
+
+[presets.medium]
+exposure_ev      = -0.30
+contrast         = 1.38
+toe              = 0.022
+mid_gray_out     = 0.385
+peak             = 1.03
+black_point      = 0.012
+saturation       = 0.75
+shadow_amount    = 0.035
+highlight_amount = 0.028
+
+[presets.dark]
+exposure_ev      = -0.45
+contrast         = 1.48
+toe              = 0.030
+mid_gray_out     = 0.36
+peak             = 1.02
+black_point      = 0.016
+saturation       = 0.70
+shadow_amount    = 0.045
+highlight_amount = 0.032
+vignette_strength = 0.45
+halation_strength = 0.22
+grain_strength   = 9
