@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a09">
+<title>S-Log3 → Oppenheimer</title>
+<style>
+  :root {
+    --bg: #0b0a09; --panel: #161412; --panel2: #1f1c19; --line: #2c2824;
+    --text: #ece6dd; --muted: #9a9187; --amber: #e0a050; --amber-d: #b37a33;
+    --teal: #4c8c8a; --err: #e06a5a; --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto;
+    padding: max(18px, env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); }
+  header h1 { font-size: 1.35rem; letter-spacing: .02em; margin: 4px 0 2px; font-weight: 650; }
+  header h1 span { color: var(--amber); }
+  header p { margin: 0 0 18px; color: var(--muted); font-size: .9rem; }
+
+  .drop { display: block; border: 1.5px dashed #4a433c; border-radius: var(--radius);
+    background: var(--panel); padding: 28px 16px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--amber); background: #221d17; }
+  .drop strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+  .drop small { color: var(--muted); }
+  .drop input { display: none; }
+
+  .group { margin-top: 18px; }
+  .label { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin-bottom: 8px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    background: var(--panel); padding: 5px; border-radius: var(--radius); }
+  .seg.two { grid-template-columns: repeat(2, 1fr); }
+  .seg button { appearance: none; border: 0; border-radius: 10px; padding: 12px 6px;
+    background: transparent; color: var(--muted); font: inherit; font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--panel2); color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--amber-d); }
+  .seg button small { display: block; font-weight: 400; font-size: .72rem; opacity: .8; }
+
+  .row { display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel); border-radius: var(--radius); padding: 14px 16px; margin-top: 10px; }
+  .switch { position: relative; width: 52px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; z-index: 1; }
+  .switch span { position: absolute; inset: 0; background: #3a342e; border-radius: 30px; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px;
+    background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--amber-d); }
+  .switch input:checked + span::after { transform: translateX(22px); }
+  .switch input:focus-visible + span { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  .go { width: 100%; margin-top: 18px; padding: 16px; border: 0; border-radius: var(--radius);
+    background: var(--amber); color: #1a1208; font: inherit; font-weight: 700; font-size: 1.05rem; }
+  .go:disabled { background: #3a342e; color: var(--muted); }
+
+  #list { margin-top: 22px; display: grid; gap: 12px; }
+  .card { background: var(--panel); border-radius: var(--radius); padding: 14px; overflow: hidden; }
+  .card .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .card .name { font-weight: 600; word-break: break-all; }
+  .card .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .status { color: var(--muted); font-size: .88rem; margin: 8px 0 6px; }
+  .status.err { color: var(--err); white-space: pre-wrap; font-size: .8rem; }
+  .bar { height: 6px; background: #2a2622; border-radius: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--amber));
+    transition: width .3s; }
+  video { width: 100%; margin-top: 12px; border-radius: 10px; background: #000; aspect-ratio: 16/9; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .btn { flex: 1; text-align: center; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--text); text-decoration: none; font-weight: 600; font: inherit; }
+  .btn.primary { background: var(--amber); color: #1a1208; border-color: transparent; }
+  .btn.ghost { flex: 0 0 auto; color: var(--muted); }
+  footer { margin-top: 28px; color: var(--muted); font-size: .78rem; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>S-Log3 → <span>Oppenheimer</span></h1>
+    <p>Sony S-Gamut3.Cine / S-Log3 → Rec.709 · düster, filmisch, Kodak-Look</p>
+  </header>
+
+  <label class="drop" id="drop">
+    <input type="file" id="files" accept="video/*,.mp4,.mov,.mxf" multiple>
+    <strong>Clips auswählen</strong>
+    <small id="dropHint">Tippen oder Dateien hierher ziehen · mehrere möglich</small>
+  </label>
+
+  <div class="group">
+    <div class="label">Look-Stärke</div>
+    <div class="seg" id="preset" role="group" aria-label="Look-Stärke">
+      <button type="button" data-v="light" aria-pressed="false">Light<small>dezent</small></button>
+      <button type="button" data-v="medium" aria-pressed="true">Medium<small>ausgewogen</small></button>
+      <button type="button" data-v="dark" aria-pressed="false">Dark<small>schwer</small></button>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><strong>Filmkorn</strong><br><small style="color:var(--muted)">35-mm-Korn, größere Dateien</small></div>
+    <label class="switch"><input type="checkbox" id="grain" aria-label="Filmkorn"><span></span></label>
+  </div>
+
+  <div class="group">
+    <div class="label">Export</div>
+    <div class="seg two" id="codec" role="group" aria-label="Codec">
+      <button type="button" data-v="h264" aria-pressed="true">H.264<small>8 Bit · überall abspielbar</small></button>
+      <button type="button" data-v="h265" aria-pressed="false">H.265<small>10 Bit · kleiner</small></button>
+    </div>
+  </div>
+
+  <button class="go" id="go" disabled>Clips auswählen</button>
+  <section id="list" aria-live="polite"></section>
+  <footer id="foot">Dateien werden nach dem Download automatisch vom Server gelöscht.</footer>
+</main>
+
+<template id="cardTpl">
+  <article class="card">
+    <div class="top"><span class="name"></span><span class="meta"></span></div>
+    <div class="status">Wartet …</div>
+    <div class="bar"><i></i></div>
+    <div class="result" hidden>
+      <video controls playsinline preload="metadata"></video>
+      <div class="actions">
+        <a class="btn primary dl" download>Herunterladen</a>
+        <button class="btn ghost del" type="button">Verwerfen</button>
+      </div>
+    </div>
+  </article>
+</template>
+
+<script>
+const CHUNK = 8 * 1024 * 1024;           // 8 MB pro Request – passt auch für langsames WLAN
+const $ = (s, el = document) => el.querySelector(s);
+let selected = [];
+let busy = false;
+
+function segment(id) {
+  const el = $('#' + id);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  return () => $('button[aria-pressed="true"]', el).dataset.v;
+}
+const getPreset = segment('preset'), getCodec = segment('codec');
+
+const fmtSize = n => n > 1e9 ? (n / 1e9).toFixed(2) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
+
+function setFiles(list) {
+  selected = [...list].filter(f => f.size > 0);
+  const n = selected.length;
+  $('#dropHint').textContent = n ? `${n} Clip${n > 1 ? 's' : ''} · ${fmtSize(selected.reduce((a, f) => a + f.size, 0))}`
+                                 : 'Tippen oder Dateien hierher ziehen · mehrere möglich';
+  updateGo();
+}
+function updateGo() {
+  const go = $('#go'), n = selected.length;
+  go.disabled = busy || !n;
+  go.textContent = busy ? 'Läuft …' : n ? `${n} Clip${n > 1 ? 's' : ''} graden` : 'Clips auswählen';
+}
+
+$('#files').addEventListener('change', e => setFiles(e.target.files));
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => setFiles(e.dataTransfer.files));
+
+async function api(method, url, body, isRaw) {
+  const opt = { method };
+  if (body !== undefined) {
+    opt.body = isRaw ? body : JSON.stringify(body);
+    if (!isRaw) opt.headers = { 'Content-Type': 'application/json' };
+  }
+  const r = await fetch(url, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
+  return data;
+}
+
+function makeCard(file) {
+  const card = $('#cardTpl').content.firstElementChild.cloneNode(true);
+  $('.name', card).textContent = file.name;
+  $('.meta', card).textContent = fmtSize(file.size);
+  $('#list').prepend(card);
+  return {
+    el: card,
+    status(t, err) { const s = $('.status', card); s.textContent = t; s.classList.toggle('err', !!err); },
+    bar(f) { $('.bar i', card).style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; },
+  };
+}
+
+async function uploadFile(file, ui) {
+  const { id } = await api('POST', '/api/uploads', { filename: file.name, size: file.size });
+  let offset = 0;
+  const t0 = performance.now();
+  while (offset < file.size) {
+    const end = Math.min(offset + CHUNK, file.size);
+    let tries = 0;
+    for (;;) {
+      try {
+        const r = await api('PUT', `/api/uploads/${id}?offset=${offset}`, file.slice(offset, end), true);
+        offset = r.received; break;
+      } catch (e) {
+        if (++tries >= 4) throw e;
+        ui.status(`Verbindung wackelt – neuer Versuch (${tries}/3) …`);
+        await new Promise(r => setTimeout(r, 1000 * tries));
+      }
+    }
+    const mbps = offset / 1e6 / ((performance.now() - t0) / 1000);
+    ui.status(`Upload ${(offset / file.size * 100).toFixed(0)} % · ${mbps.toFixed(1)} MB/s`);
+    ui.bar(offset / file.size * 0.3);       // Upload = erste 30 % des Balkens
+  }
+  return id;
+}
+
+async function watchJob(jobId, ui) {
+  for (;;) {
+    let j;
+    try { j = await api('GET', `/api/jobs/${jobId}`); }
+    catch (e) { ui.status('Server nicht erreichbar – versuche weiter …'); await new Promise(r => setTimeout(r, 3000)); continue; }
+    if (j.state === 'queued') { ui.status(`In Warteschlange (Position ${j.queue_position}) …`); ui.bar(0.3); }
+    else if (j.state === 'running') { ui.status(`Grading ${(j.progress * 100).toFixed(0)} %`); ui.bar(0.3 + j.progress * 0.7); }
+    else if (j.state === 'done') return j;
+    else if (j.state === 'error') throw new Error(j.error || 'Fehler beim Graden');
+    else throw new Error('Job wurde gelöscht.');
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
+function showResult(jobId, j, ui) {
+  ui.bar(1);
+  ui.status(`Fertig in ${j.seconds} s · ${fmtSize(j.size)} · Encoder: ${j.encoder}`);
+  const res = $('.result', ui.el);
+  res.hidden = false;
+  $('video', res).src = `/api/jobs/${jobId}/preview`;
+  const dl = $('.dl', res);
+  dl.href = `/api/jobs/${jobId}/download`;
+  dl.setAttribute('download', j.name);
+  dl.addEventListener('click', () => {
+    setTimeout(() => {
+      ui.status('Heruntergeladen – wird in Kürze vom Server gelöscht.');
+      dl.removeAttribute('href'); dl.textContent = 'Heruntergeladen ✓'; dl.classList.remove('primary');
+      $('video', res).removeAttribute('src'); $('video', res).load(); $('video', res).hidden = true;
+    }, 1500);
+  });
+  $('.del', res).addEventListener('click', async () => {
+    await api('DELETE', `/api/jobs/${jobId}`).catch(() => {});
+    ui.el.remove();
+  });
+}
+
+$('#go').addEventListener('click', async () => {
+  if (!selected.length) return;
+  busy = true; updateGo();
+  const files = selected, preset = getPreset(), codec = getCodec(), grain = $('#grain').checked;
+  setFiles([]); $('#files').value = '';
+  const cards = files.map(f => [f, makeCard(f)]).reverse();
+  const watchers = [];
+  // Nacheinander hochladen; der Server gradet parallel dazu schon die ersten Clips.
+  for (const [file, ui] of cards) {
+    try {
+      const uploadId = await uploadFile(file, ui);
+      const { id } = await api('POST', '/api/jobs', { upload_id: uploadId, preset, grain, codec });
+      watchers.push(watchJob(id, ui).then(j => showResult(id, j, ui))
+                                    .catch(e => ui.status(e.message, true)));
+    } catch (e) { ui.status(e.message, true); }
+  }
+  busy = false; updateGo();
+  await Promise.all(watchers);
+});
+
+api('GET', '/api/info').then(i => {
+  $('#foot').textContent = `Encoder: ${i.encoder} · Dateien werden nach dem Download automatisch vom Server gelöscht.`;
+}).catch(() => {});
+</script>
+</body>
+</html>
